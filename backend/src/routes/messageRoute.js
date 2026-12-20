@@ -8,7 +8,9 @@ import {
   clearMessages,
   blockUser,
   unblockUser,
+  reactToMessage,
 } from "../controllers/messageController.js";
+
 import { protectRoute } from "../middleware/authMiddleware.js";
 import { arcjetProtection } from "../middleware/arcjetMiddleware.js";
 
@@ -24,5 +26,6 @@ router.put("/unblock/:id", unblockUser);
 router.delete("/clear/:id", clearMessages);
 router.get("/:id", getMessagesByUserId);
 router.post("/send/:id", sendMessage);
+router.put("/react/:messageId", reactToMessage);
 
 export default router;
