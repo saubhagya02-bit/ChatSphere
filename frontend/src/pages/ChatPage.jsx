@@ -1240,7 +1240,16 @@ function MessageInput() {
   const [img, setImg] = useState(null);
   const fileRef = useRef(null);
   const typingTimer = useRef(null);
-  const { sendMessage, emitTyping, emitStopTyping } = useChatStore();
+  const { authUser } = useAuthStore();
+
+  const {
+    sendMessage,
+    emitTyping,
+    emitStopTyping,
+    selectedUser,
+    replyingTo,
+    clearReply,
+  } = useChatStore();
   const { playClick, playMessageSent } = useKeyboardSound();
   const MAX = 200;
 
@@ -1294,6 +1303,64 @@ function MessageInput() {
         flexShrink: 0,
       }}
     >
+      {replyingTo && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            marginBottom: 10,
+            padding: "8px 12px",
+            borderRadius: 12,
+            background: S.bg3,
+            borderLeft: `3px solid ${S.accent}`,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: S.accent,
+              }}
+            >
+              Replying to{" "}
+              {replyingTo.senderId?.toString() === authUser?._id?.toString()
+                ? "yourself"
+                : selectedUser?.fullName}
+            </div>
+
+            <div
+              style={{
+                fontSize: 12,
+                color: S.text2,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {replyingTo.image && !replyingTo.text
+                ? "📷 Photo"
+                : replyingTo.text}
+            </div>
+          </div>
+
+          <button
+            onClick={clearReply}
+            style={{
+              background: "transparent",
+              border: "none",
+              color: S.text3,
+              cursor: "pointer",
+              fontSize: 16,
+              lineHeight: 1,
+              padding: 0,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
       {img && (
         <div style={{ marginBottom: 10 }}>
           <div style={{ position: "relative", display: "inline-block" }}>
@@ -2922,6 +2989,181 @@ function CallManager() {
   );
 }
 
+const REACTION_EMOJIS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+
+function ReplyQuote({ reply, authorName, onClick }) {
+  return (
+    <div
+      onClick={onClick}
+      style={{
+        borderLeft: `3px solid ${S.accent}`,
+        background: "rgba(0,0,0,.2)",
+        borderRadius: 8,
+        padding: "6px 10px",
+        marginBottom: 6,
+        cursor: "pointer",
+        maxWidth: 260,
+      }}
+    >
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 700,
+          color: S.accent,
+          marginBottom: 2,
+        }}
+      >
+        {authorName}
+      </div>
+      <div
+        style={{
+          fontSize: 12,
+          color: S.text2,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {reply.image && !reply.text ? "📷 Photo" : reply.text}
+      </div>
+    </div>
+  );
+}
+
+function MessageActions({
+  isMine,
+  pickerOpen,
+  onTogglePicker,
+  onReply,
+  onPick,
+}) {
+  const btn = {
+    width: 26,
+    height: 26,
+    borderRadius: "50%",
+    border: `1px solid ${S.border}`,
+    background: S.bg4,
+    color: S.text2,
+    cursor: "pointer",
+    fontSize: 13,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontFamily: "inherit",
+    padding: 0,
+  };
+
+  return (
+    <div
+      data-reaction-ui
+      style={{
+        position: "absolute",
+        top: "50%",
+        transform: "translateY(-50%)",
+        [isMine ? "right" : "left"]: "100%",
+        [isMine ? "paddingRight" : "paddingLeft"]: 6,
+        display: "flex",
+        gap: 4,
+        zIndex: 15,
+      }}
+    >
+      <button type="button" style={btn} title="Reply" onClick={onReply}>
+        ↩
+      </button>
+      <button type="button" style={btn} title="React" onClick={onTogglePicker}>
+        😊
+      </button>
+
+      {pickerOpen && (
+        <div
+          style={{
+            position: "absolute",
+            bottom: "100%",
+            [isMine ? "right" : "left"]: 0,
+            paddingBottom: 6, // padding, not margin, so there is no dead gap
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              gap: 2,
+              padding: "6px 8px",
+              background: S.bg3,
+              border: `1px solid ${S.border}`,
+              borderRadius: 24,
+              boxShadow: "0 8px 24px rgba(0,0,0,.4)",
+            }}
+          >
+            {REACTION_EMOJIS.map((e) => (
+              <button
+                key={e}
+                type="button"
+                onClick={() => onPick(e)}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  cursor: "pointer",
+                  fontSize: 20,
+                  padding: "2px 4px",
+                  transition: "transform .12s",
+                }}
+                onMouseEnter={(ev) =>
+                  (ev.currentTarget.style.transform = "scale(1.3)")
+                }
+                onMouseLeave={(ev) =>
+                  (ev.currentTarget.style.transform = "scale(1)")
+                }
+              >
+                {e}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReactionChips({ reactions = [], myId, onToggle }) {
+  if (reactions.length === 0) return null;
+
+  const grouped = Object.values(
+    reactions.reduce((acc, r) => {
+      const g = (acc[r.emoji] ||= { emoji: r.emoji, count: 0, mine: false });
+      g.count++;
+      if (r.userId?.toString() === myId) g.mine = true;
+      return acc;
+    }, {}),
+  );
+
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
+      {grouped.map((g) => (
+        <button
+          key={g.emoji}
+          onClick={() => onToggle(g.emoji)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            padding: "2px 8px",
+            borderRadius: 12,
+            fontSize: 12,
+            cursor: "pointer",
+            fontFamily: "inherit",
+            color: S.text1,
+            background: g.mine ? S.accentDim : "rgba(255,255,255,.06)",
+            border: `1px solid ${g.mine ? "rgba(0,229,160,.35)" : S.border}`,
+          }}
+        >
+          <span>{g.emoji}</span>
+          {g.count > 1 && <span style={{ fontSize: 11 }}>{g.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /*CHAT AREA */
 function ChatArea() {
   const {
@@ -2935,11 +3177,15 @@ function ChatArea() {
     typingUsers,
     isSearchOpen,
     searchQuery,
+    setReplyingTo,
+    reactToMessage,
   } = useChatStore();
   const { authUser, onlineUsers } = useAuthStore();
   const bottomRef = useRef(null);
   const isOnline = onlineUsers.includes(selectedUser?._id);
   const isTyping = typingUsers.has(selectedUser?._id);
+  const [hoverId, setHoverId] = useState(null);
+  const [pickerId, setPickerId] = useState(null);
 
   useEffect(() => {
     getMessagesByUserId(selectedUser._id);
@@ -2958,6 +3204,15 @@ function ChatArea() {
     window.addEventListener("keydown", fn);
     return () => window.removeEventListener("keydown", fn);
   }, []);
+
+  useEffect(() => {
+    if (!pickerId) return;
+    const close = (e) => {
+      if (!e.target.closest("[data-reaction-ui]")) setPickerId(null);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [pickerId]);
 
   return (
     <div
@@ -3052,6 +3307,12 @@ function ChatArea() {
               return (
                 <div
                   key={msg._id}
+                  id={`msg-${msg._id}`}
+                  onMouseEnter={() => setHoverId(msg._id)}
+                  onMouseLeave={() => {
+                    setHoverId(null);
+                    setPickerId(null);
+                  }}
                   style={{
                     display: "flex",
                     flexDirection: isMine ? "row-reverse" : "row",
@@ -3079,6 +3340,7 @@ function ChatArea() {
                   </div>
                   <div
                     style={{
+                      position: "relative",
                       padding: "10px 14px 8px",
                       wordBreak: "break-word",
                       borderRadius: isMine
@@ -3097,6 +3359,43 @@ function ChatArea() {
                         : "0 2px 12px rgba(0,229,160,.06)",
                     }}
                   >
+                    {hoverId === msg._id && !msg.isOptimistic && (
+                      <MessageActions
+                        isMine={isMine}
+                        pickerOpen={pickerId === msg._id}
+                        onTogglePicker={() =>
+                          setPickerId((p) => (p === msg._id ? null : msg._id))
+                        }
+                        onReply={() => {
+                          setReplyingTo(msg);
+                          setPickerId(null);
+                        }}
+                        onPick={(emoji) => {
+                          reactToMessage(msg._id, emoji);
+                          setPickerId(null);
+                        }}
+                      />
+                    )}
+
+                    {msg.replyTo && (
+                      <ReplyQuote
+                        reply={msg.replyTo}
+                        authorName={
+                          msg.replyTo.senderId?.toString() ===
+                          authUser?._id?.toString()
+                            ? "You"
+                            : selectedUser?.fullName
+                        }
+                        onClick={() =>
+                          document
+                            .getElementById(`msg-${msg.replyTo._id}`)
+                            ?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "center",
+                            })
+                        }
+                      />
+                    )}
                     {msg.image && (
                       <img
                         src={msg.image}
@@ -3124,6 +3423,7 @@ function ChatArea() {
                           : msg.text}
                       </p>
                     )}
+                    {/* Message time and read status */}
                     <div
                       style={{
                         display: "flex",
@@ -3138,8 +3438,16 @@ function ChatArea() {
                       >
                         {formatMessageTime(msg.createdAt)}
                       </span>
+
                       {isMine && <Ticks msg={msg} />}
                     </div>
+
+                    {/* Message reactions */}
+                    <ReactionChips
+                      reactions={msg.reactions}
+                      myId={authUser?._id?.toString()}
+                      onToggle={(emoji) => reactToMessage(msg._id, emoji)}
+                    />
                   </div>
                 </div>
               );
