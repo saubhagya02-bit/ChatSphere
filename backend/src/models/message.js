@@ -1,5 +1,17 @@
 import mongoose from "mongoose";
 
+const reactionSchema = new mongoose.Schema(
+  {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    emoji: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 const messageSchema = new mongoose.Schema(
   {
     senderId: {
@@ -16,6 +28,13 @@ const messageSchema = new mongoose.Schema(
     },
     text: { type: String, trim: true, maxlength: 200 },
     image: { type: String },
+
+    replyTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message",
+      default: null,
+    },
+    reactions: { type: [reactionSchema], default: [] },
 
     seenAt: { type: Date, default: null },
   },
