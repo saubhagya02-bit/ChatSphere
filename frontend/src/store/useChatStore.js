@@ -12,6 +12,7 @@ export const useChatStore = create((set, get) => ({
   messages: [],
   activeTab: "chats",
   selectedUser: null,
+  replyingTo: null,
   isUsersLoading: false,
   isMessagesLoading: false,
   isSoundEnabled: JSON.parse(localStorage.getItem("isSoundEnabled")) !== false,
@@ -57,10 +58,42 @@ export const useChatStore = create((set, get) => ({
 
   setSearchQuery: (q) => set({ searchQuery: q }),
 
+  setReplyingTo: (msg) => set({ replyingTo: msg }),
+  clearReply: () => set({ replyingTo: null }),
+
+  setMessageReactions: (messageId, reactions) =>
+    set((s) => ({
+      messages: s.messages.map((m) =>
+        sameId(m._id, messageId) ? { ...m, reactions } : m,
+      ),
+    })),
+
+  reactToMessage: async (messageId, emoji) => {
+    try {
+      const res = await axiosInstance.put(`/messages/react/${messageId}`, {
+        emoji,
+      });
+      get().setMessageReactions(res.data.messageId, res.data.reactions);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to react");
+    }
+  },
+
   setSelectedUser: (user) => {
     if (!user) {
-      set({ selectedUser: null, isSearchOpen: false, searchQuery: "" });
-      return;
+      set({
+        selectedUser: null,
+        isSearchOpen: false,
+        searchQuery: "",
+        replyingTo: null,
+      });
+      return {
+        selectedUser: user,
+        unreadMessages: updated,
+        isSearchOpen: false,
+        searchQuery: "",
+        replyingTo: null,
+      };
     }
     const socket = useAuthStore.getState().socket;
     if (socket) socket.emit("msg:seen", { senderId: user._id });
@@ -126,7 +159,7 @@ export const useChatStore = create((set, get) => ({
   },
 
   sendMessage: async (messageData) => {
-    const { selectedUser, messages } = get();
+    const { selectedUser, messages, replyingTo } = get();
     const { authUser } = useAuthStore.getState();
 
     const tempId = `temp-${Date.now()}`;
@@ -136,10 +169,19 @@ export const useChatStore = create((set, get) => ({
       receiverId: selectedUser._id.toString(),
       text: messageData.text,
       image: messageData.image,
+      replyTo: replyingTo
+        ? {
+            _id: replyingTo._id,
+            text: replyingTo.text,
+            image: replyingTo.image,
+            senderId: replyingTo.senderId,
+          }
+        : null,
+      reactions: [],
       createdAt: new Date().toISOString(),
       isOptimistic: true,
     };
-    set({ messages: [...messages, optimistic] });
+    set({ messages: [...messages, optimistic], replyingTo: null });
 
     set((s) => ({
       lastMessages: {
@@ -153,7 +195,7 @@ export const useChatStore = create((set, get) => ({
     try {
       const res = await axiosInstance.post(
         `/messages/send/${selectedUser._id}`,
-        messageData,
+        { ...messageData, replyTo: replyingTo?._id },
       );
       set((s) => ({
         messages: s.messages.map((m) => (m._id === tempId ? res.data : m)),
@@ -168,7 +210,7 @@ export const useChatStore = create((set, get) => ({
         return { chats };
       });
     } catch (err) {
-      set({ messages });
+      set({ messages, replyingTo });
       toast.error(err.response?.data?.message || "Failed to send message");
     }
   },
@@ -250,6 +292,10 @@ export const useChatStore = create((set, get) => ({
         }
       }
 
+      socket.on("message:reaction", ({ messageId, reactions }) =>
+        get().setMessageReactions(messageId, reactions),
+      );
+
       const previewText = msg.image ? "📷 Photo" : msg.text || "";
       set((s) => ({
         lastMessages: {
@@ -317,6 +363,7 @@ export const useChatStore = create((set, get) => ({
     socket?.off("msg:seen");
     socket?.off("typing");
     socket?.off("stopTyping");
+    socket?.off("message:reaction");
   },
 
   emitTyping: () => {
