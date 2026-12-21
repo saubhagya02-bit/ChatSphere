@@ -87,16 +87,12 @@ export const useChatStore = create((set, get) => ({
         searchQuery: "",
         replyingTo: null,
       });
-      return {
-        selectedUser: user,
-        unreadMessages: updated,
-        isSearchOpen: false,
-        searchQuery: "",
-        replyingTo: null,
-      };
+      return;
     }
+
     const socket = useAuthStore.getState().socket;
     if (socket) socket.emit("msg:seen", { senderId: user._id });
+
     set((state) => {
       const updated = { ...state.unreadMessages };
       delete updated[user._id];
@@ -105,6 +101,7 @@ export const useChatStore = create((set, get) => ({
         unreadMessages: updated,
         isSearchOpen: false,
         searchQuery: "",
+        replyingTo: null,
       };
     });
   },
@@ -271,6 +268,7 @@ export const useChatStore = create((set, get) => ({
   },
 
   subscribeToMessage: () => {
+    get().unsubscribeFromMessage();
     const socket = useAuthStore.getState().socket;
     if (!socket) return;
 
