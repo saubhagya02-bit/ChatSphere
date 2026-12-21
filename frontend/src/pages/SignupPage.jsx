@@ -17,40 +17,10 @@ function SignupPage() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg)",
-        padding: "24px",
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: "920px",
-          display: "flex",
-          borderRadius: "20px",
-          overflow: "hidden",
-          border: "1px solid var(--border)",
-          minHeight: "580px",
-        }}
-      >
+    <div className="auth-page">
+      <div className="auth-card">
         {/* Left: form */}
-        <div
-          style={{
-            flex: "0 0 420px",
-            background: "var(--sidebar)",
-            padding: "48px 44px",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            position: "relative",
-            overflow: "hidden",
-          }}
-        >
+        <div className="auth-form-pane">
           <div
             style={{
               position: "absolute",
@@ -202,19 +172,7 @@ function SignupPage() {
         </div>
 
         {/* Right: feature list */}
-        <div
-          style={{
-            flex: 1,
-            background:
-              "linear-gradient(135deg, var(--bg) 0%, var(--bg2) 100%)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "40px",
-            gap: "14px",
-          }}
-        >
+        <div className="auth-side-pane">
           {[
             {
               icon: "🔐",
