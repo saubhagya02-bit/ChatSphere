@@ -3,6 +3,7 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useChatStore } from "../store/useChatStore";
 import { formatMessageTime, avatarColor, initials } from "../lib/utils";
 import useKeyboardSound from "../hooks/useKeyboardSound";
+import { useIsMobile, useCanHover } from "../hooks/useMediaQuery";
 import toast from "react-hot-toast";
 
 const S = {
@@ -26,6 +27,146 @@ const S = {
   online: "#00e5a0",
   red: "#ff5c6a",
 };
+
+const CALL_ICONS = {
+  mic: (
+    <>
+      <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+      <path d="M19 10v2a7 7 0 01-14 0v-2" />
+      <line x1="12" y1="19" x2="12" y2="23" />
+      <line x1="8" y1="23" x2="16" y2="23" />
+    </>
+  ),
+  micOff: (
+    <>
+      <line x1="1" y1="1" x2="23" y2="23" />
+      <path d="M9 9v3a3 3 0 005.12 2.12M15 9.34V4a3 3 0 00-5.94-.6" />
+      <path d="M17 16.95A7 7 0 015 12v-2m14 0v2a7 7 0 01-.11 1.23" />
+      <line x1="12" y1="19" x2="12" y2="23" />
+      <line x1="8" y1="23" x2="16" y2="23" />
+    </>
+  ),
+  speaker: (
+    <>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07" />
+    </>
+  ),
+  speakerOff: (
+    <>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="23" y1="9" x2="17" y2="15" />
+      <line x1="17" y1="9" x2="23" y2="15" />
+    </>
+  ),
+  video: (
+    <>
+      <polygon points="23 7 16 12 23 17 23 7" />
+      <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+    </>
+  ),
+  videoOff: (
+    <>
+      <path d="M16 16v1a2 2 0 01-2 2H3a2 2 0 01-2-2V7a2 2 0 012-2h2m5.66 0H14a2 2 0 012 2v3.34l1 1L23 7v10" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </>
+  ),
+  phone: (
+    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z" />
+  ),
+};
+
+function CallIcon({ name, size = 24, style }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={style}
+    >
+      {CALL_ICONS[name]}
+    </svg>
+  );
+}
+
+function CallControlButton({
+  label,
+  icon,
+  active = false,
+  danger = false,
+  onClick,
+}) {
+  const size = "clamp(56px, 16vw, 64px)";
+  const idleBg = danger ? "#FF3B30" : "rgba(255,255,255,.16)";
+  const restBg = active ? "#fff" : idleBg;
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 8,
+      }}
+    >
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={danger ? undefined : active}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: "50%",
+          border: "none",
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          background: restBg,
+          color: active ? "#111" : "#fff",
+          backdropFilter: "blur(14px)",
+          WebkitBackdropFilter: "blur(14px)",
+          boxShadow: danger ? "0 8px 24px rgba(255,59,48,.45)" : "none",
+          transition: "transform .18s ease, background .18s ease",
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.transform = "scale(1.06)";
+          if (!active)
+            e.currentTarget.style.background = danger
+              ? "#e0352b"
+              : "rgba(255,255,255,.26)";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.transform = "scale(1)";
+          e.currentTarget.style.background = restBg;
+        }}
+        onMouseDown={(e) => (e.currentTarget.style.transform = "scale(.94)")}
+        onMouseUp={(e) => (e.currentTarget.style.transform = "scale(1.06)")}
+      >
+        <CallIcon
+          name={icon}
+          size={26}
+          style={danger ? { transform: "rotate(135deg)" } : undefined}
+        />
+      </button>
+      <span
+        style={{
+          fontSize: 12,
+          fontWeight: 500,
+          color: "rgba(255,255,255,.75)",
+        }}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
 
 /*TICKS  
    ✓  grey  = sending (optimistic)
@@ -379,7 +520,7 @@ function UserRow({ user, selected, online, showMsgBtn, onClick, onMessage }) {
                 whiteSpace: "nowrap",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
-                maxWidth: 140,
+                maxWidth: "100%",
               }}
             >
               {lastMsg}
@@ -616,7 +757,8 @@ function MessageSearchResults({ query, onOpen }) {
   );
 }
 
-function Sidebar({ search, setSearch }) {
+function Sidebar({ search, setSearch, hidden }) {
+  const isMobile = useIsMobile();
   const { authUser, logout, uploadProfile, onlineUsers } = useAuthStore();
   const {
     activeTab,
@@ -690,11 +832,11 @@ function Sidebar({ search, setSearch }) {
   return (
     <aside
       style={{
-        width: 300,
+        width: isMobile ? "100%" : "clamp(260px, 30vw, 320px)",
         flexShrink: 0,
         background: S.sidebar,
-        borderRight: `1px solid ${S.border}`,
-        display: "flex",
+        borderRight: isMobile ? "none" : `1px solid ${S.border}`,
+        display: hidden ? "none" : "flex",
         flexDirection: "column",
         overflow: "hidden",
       }}
@@ -962,7 +1104,6 @@ function CallHistoryPanel() {
     setSelectedUser,
     setActiveTab,
   } = useChatStore();
-  const { authUser } = useAuthStore();
 
   useEffect(() => {
     fetchCallHistory();
@@ -981,13 +1122,6 @@ function CallHistoryPanel() {
     acc[day].push(call);
     return acc;
   }, {});
-
-  const statusMeta = {
-    completed: { color: S.online, label: "Completed" },
-    missed: { color: S.red, label: "Missed" },
-    rejected: { color: S.text3, label: "Declined" },
-    failed: { color: S.text3, label: "Failed" },
-  };
 
   if (isCallHistoryLoading) return <SkeletonUserList />;
 
@@ -1048,7 +1182,6 @@ function CallHistoryPanel() {
           </div>
 
           {calls.map((call) => {
-            const meta = statusMeta[call.status] || statusMeta.failed;
             const dur = fmtDuration(call.duration);
             const isVideo = call.type === "video";
             const isOutgoing = call.isCaller;
@@ -1236,6 +1369,7 @@ function HdrBtn({ onClick, title, children }) {
 
 /* MESSAGE INPUT  (with typing emit) */
 function MessageInput() {
+  const isMobile = useIsMobile();
   const [text, setText] = useState("");
   const [img, setImg] = useState(null);
   const fileRef = useRef(null);
@@ -1297,7 +1431,9 @@ function MessageInput() {
   return (
     <div
       style={{
-        padding: "12px 16px 16px",
+        padding: isMobile
+          ? "8px 10px calc(10px + env(safe-area-inset-bottom))"
+          : "12px 16px 16px",
         borderTop: `1px solid ${S.border}`,
         background: S.chatBg,
         flexShrink: 0,
@@ -1576,7 +1712,8 @@ function ProfileModal({ user, isOnline, onClose, onBlockToggle }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%",
-          maxWidth: 360,
+          maxHeight: "90dvh",
+          overflowY: "auto",
           background: S.bg3,
           border: `1px solid ${S.border}`,
           borderRadius: 18,
@@ -1737,7 +1874,8 @@ function ConfirmModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%",
-          maxWidth: 360,
+          maxHeight: "90dvh",
+          overflowY: "auto",
           background: S.bg3,
           border: `1px solid ${S.border}`,
           borderRadius: 16,
@@ -1804,6 +1942,7 @@ function ConfirmModal({
 
 /*CHAT HEADER  */
 function ChatHeader({ selectedUser, isOnline, isTyping, onClose }) {
+  const isMobile = useIsMobile();
   const [menuOpen, setMenuOpen] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [confirmAction, setConfirmAction] = useState(null); // "block" | "clear" | null
@@ -1887,8 +2026,8 @@ function ChatHeader({ selectedUser, isOnline, isTyping, onClose }) {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
-          padding: "0 16px",
+          gap: isMobile ? 4 : 12,
+          padding: isMobile ? "0 8px" : "0 16px",
           height: 64,
           background: S.sideHdr,
           borderBottom: `1px solid ${S.border}`,
@@ -2087,18 +2226,18 @@ function ChatHeader({ selectedUser, isOnline, isTyping, onClose }) {
             )}
           </div>
 
-          <ChatBtn onClick={onClose} title="Close (Esc)">
+          <ChatBtn onClick={onClose} title="Back (Esc)">
             <svg
-              width="17"
-              height="17"
+              width="20"
+              height="20"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="2.2"
               strokeLinecap="round"
+              strokeLinejoin="round"
             >
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
+              <polyline points="15 18 9 12 15 6" />
             </svg>
           </ChatBtn>
         </div>
@@ -2256,19 +2395,20 @@ function IncomingCallBanner({ call, onAccept, onReject }) {
     <div
       style={{
         position: "fixed",
-        top: 20,
+        top: "max(12px, env(safe-area-inset-top))",
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 300,
+        width: "calc(100% - 24px)",
+        maxWidth: 420,
         background: S.bg3,
         border: `1px solid ${S.border}`,
         borderRadius: 20,
-        padding: "18px 24px",
-        minWidth: 320,
+        padding: "14px 16px",
         boxShadow: "0 12px 48px rgba(0,0,0,.6)",
         display: "flex",
         alignItems: "center",
-        gap: 16,
+        gap: 12,
         animation: "_fd .2s ease both",
       }}
     >
@@ -2617,10 +2757,10 @@ function CallOverlay({ user, type, isCaller, onEnd }) {
             muted
             style={{
               position: "absolute",
-              top: 20,
-              right: 20,
-              width: 120,
-              height: 180,
+              top: "max(16px, env(safe-area-inset-top))",
+              right: 16,
+              width: "clamp(88px, 26vw, 120px)",
+              height: "clamp(132px, 39vw, 180px)",
               borderRadius: 16,
               objectFit: "cover",
               zIndex: 5,
@@ -2672,7 +2812,7 @@ function CallOverlay({ user, type, isCaller, onEnd }) {
 
         <div
           style={{
-            fontSize: 32,
+            fontSize: "clamp(22px, 7vw, 32px)",
             fontWeight: 700,
             color: "#fff",
             marginBottom: 8,
@@ -2693,11 +2833,16 @@ function CallOverlay({ user, type, isCaller, onEnd }) {
 
         <div
           style={{
-            fontSize: 14,
-            color: "#AEBAC1",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            fontSize: 13,
+            color: "rgba(255,255,255,.65)",
+            letterSpacing: ".02em",
           }}
         >
-          {isVideo ? "📹 Video Call" : "📞 Voice Call"}
+          <CallIcon name={isVideo ? "video" : "phone"} size={14} />
+          {isVideo ? "Video call" : "Voice call"}
         </div>
       </div>
 
@@ -2727,107 +2872,46 @@ function CallOverlay({ user, type, isCaller, onEnd }) {
       <div
         style={{
           position: "absolute",
-          bottom: 40,
+          bottom: "max(28px, calc(env(safe-area-inset-bottom) + 20px))",
           left: "50%",
           transform: "translateX(-50%)",
           zIndex: 10,
           display: "flex",
-          alignItems: "center",
-          gap: 18,
+          alignItems: "flex-start",
+          gap: "clamp(14px, 5vw, 28px)",
         }}
       >
-        {/* Mute */}
-        <CallCtrlBtn
+        <CallControlButton
+          label="Mute"
+          icon={muted ? "micOff" : "mic"}
           active={muted}
           onClick={toggleMute}
-          title={muted ? "Unmute" : "Mute"}
-        >
-          <div
-            style={{
-              width: 58,
-              height: 58,
-              borderRadius: "50%",
-              background: "rgba(255,255,255,.15)",
-              backdropFilter: "blur(12px)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {muted ? "🔇" : "🎤"}
-          </div>
-        </CallCtrlBtn>
+        />
 
-        {/* Speaker */}
         {!isVideo && (
-          <CallCtrlBtn
+          <CallControlButton
+            label="Speaker"
+            icon={speaker ? "speaker" : "speakerOff"}
             active={!speaker}
             onClick={() => setSpeaker((v) => !v)}
-            title="Speaker"
-          >
-            <div
-              style={{
-                width: 58,
-                height: 58,
-                borderRadius: "50%",
-                background: "rgba(255,255,255,.15)",
-                backdropFilter: "blur(12px)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 22,
-              }}
-            >
-              {speaker ? "🔊" : "🔈"}
-            </div>
-          </CallCtrlBtn>
+          />
         )}
 
-        {/* Camera */}
         {isVideo && (
-          <CallCtrlBtn active={camOff} onClick={toggleCam} title="Camera">
-            <div
-              style={{
-                width: 58,
-                height: 58,
-                borderRadius: "50%",
-                background: "rgba(255,255,255,.15)",
-                backdropFilter: "blur(12px)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 22,
-              }}
-            >
-              {camOff ? "📷❌" : "📷"}
-            </div>
-          </CallCtrlBtn>
+          <CallControlButton
+            label="Camera"
+            icon={camOff ? "videoOff" : "video"}
+            active={camOff}
+            onClick={toggleCam}
+          />
         )}
 
-        {/* End Call */}
-        <button
+        <CallControlButton
+          label="End"
+          icon="phone"
+          danger
           onClick={() => hangup(true)}
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: "50%",
-            border: "none",
-            background: "#FF3B30",
-            color: "#fff",
-            cursor: "pointer",
-            fontSize: 26,
-            boxShadow: "0 8px 25px rgba(255,59,48,.45)",
-            transition: "all .2s ease",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = "scale(1.08)";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = "scale(1)";
-          }}
-        >
-          📞
-        </button>
+        />
       </div>
     </div>
   );
@@ -3002,7 +3086,7 @@ function ReplyQuote({ reply, authorName, onClick }) {
         padding: "6px 10px",
         marginBottom: 6,
         cursor: "pointer",
-        maxWidth: 260,
+        maxWidth: "100%",
       }}
     >
       <div
@@ -3032,20 +3116,22 @@ function ReplyQuote({ reply, authorName, onClick }) {
 
 function MessageActions({
   isMine,
+  compact,
   pickerOpen,
   onTogglePicker,
   onReply,
   onPick,
 }) {
+  const size = compact ? 34 : 26;
   const btn = {
-    width: 26,
-    height: 26,
+    width: size,
+    height: size,
     borderRadius: "50%",
     border: `1px solid ${S.border}`,
     background: S.bg4,
     color: S.text2,
     cursor: "pointer",
-    fontSize: 13,
+    fontSize: compact ? 16 : 13,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -3053,18 +3139,29 @@ function MessageActions({
     padding: 0,
   };
 
-  return (
-    <div
-      data-reaction-ui
-      style={{
-        position: "absolute",
+  const placement = compact
+    ? { top: "100%", paddingTop: 4, [isMine ? "right" : "left"]: 0 }
+    : {
         top: "50%",
         transform: "translateY(-50%)",
         [isMine ? "right" : "left"]: "100%",
         [isMine ? "paddingRight" : "paddingLeft"]: 6,
+      };
+
+  const pickerPlacement = compact
+    ? { top: "100%", paddingTop: 6 }
+    : { bottom: "100%", paddingBottom: 6 };
+
+  return (
+    <div
+      data-reaction-ui
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        position: "absolute",
         display: "flex",
         gap: 4,
         zIndex: 15,
+        ...placement,
       }}
     >
       <button type="button" style={btn} title="Reply" onClick={onReply}>
@@ -3078,9 +3175,8 @@ function MessageActions({
         <div
           style={{
             position: "absolute",
-            bottom: "100%",
             [isMine ? "right" : "left"]: 0,
-            paddingBottom: 6, // padding, not margin, so there is no dead gap
+            ...pickerPlacement,
           }}
         >
           <div
@@ -3103,16 +3199,9 @@ function MessageActions({
                   background: "transparent",
                   border: "none",
                   cursor: "pointer",
-                  fontSize: 20,
+                  fontSize: compact ? 24 : 20,
                   padding: "2px 4px",
-                  transition: "transform .12s",
                 }}
-                onMouseEnter={(ev) =>
-                  (ev.currentTarget.style.transform = "scale(1.3)")
-                }
-                onMouseLeave={(ev) =>
-                  (ev.currentTarget.style.transform = "scale(1)")
-                }
               >
                 {e}
               </button>
@@ -3180,6 +3269,8 @@ function ChatArea() {
     setReplyingTo,
     reactToMessage,
   } = useChatStore();
+  const isMobile = useIsMobile();
+  const canHover = useCanHover();
   const { authUser, onlineUsers } = useAuthStore();
   const bottomRef = useRef(null);
   const isOnline = onlineUsers.includes(selectedUser?._id);
@@ -3189,8 +3280,6 @@ function ChatArea() {
 
   useEffect(() => {
     getMessagesByUserId(selectedUser._id);
-    subscribeToMessage();
-    return () => unsubscribeFromMessage();
   }, [selectedUser._id]);
 
   useEffect(() => {
@@ -3235,7 +3324,7 @@ function ChatArea() {
         style={{
           flex: 1,
           overflowY: "auto",
-          padding: "20px 24px",
+          padding: isMobile ? "12px 10px" : "20px 24px",
           display: "flex",
           flexDirection: "column",
           gap: 0,
@@ -3308,17 +3397,20 @@ function ChatArea() {
                 <div
                   key={msg._id}
                   id={`msg-${msg._id}`}
-                  onMouseEnter={() => setHoverId(msg._id)}
-                  onMouseLeave={() => {
-                    setHoverId(null);
-                    setPickerId(null);
+                  onMouseEnter={() => canHover && setHoverId(msg._id)}
+                  onMouseLeave={() =>
+                    canHover && setHoverId((h) => (h === msg._id ? null : h))
+                  }
+                  onClick={() => {
+                    if (!canHover)
+                      setHoverId((h) => (h === msg._id ? null : msg._id));
                   }}
                   style={{
                     display: "flex",
                     flexDirection: isMine ? "row-reverse" : "row",
                     alignItems: "flex-end",
                     gap: 8,
-                    maxWidth: "70%",
+                    maxWidth: isMobile ? "88%" : "70%",
                     alignSelf: isMine ? "flex-end" : "flex-start",
                     marginTop: newGroup ? 14 : 3,
                   }}
@@ -3447,6 +3539,7 @@ function ChatArea() {
                       reactions={msg.reactions}
                       myId={authUser?._id?.toString()}
                       onToggle={(emoji) => reactToMessage(msg._id, emoji)}
+                      onClick={(e) => e.stopPropagation()}
                     />
                   </div>
                 </div>
@@ -3462,7 +3555,7 @@ function ChatArea() {
                   gap: 8,
                   alignSelf: "flex-start",
                   marginTop: 14,
-                  maxWidth: "70%",
+                  maxWidth: isMobile ? "88%" : "70%",
                 }}
               >
                 <Avatar
@@ -3646,24 +3739,38 @@ function SpinnerSVG({ size = 16, color = "#000" }) {
 }
 
 export default function ChatPage() {
-  const { selectedUser } = useChatStore();
+  const { selectedUser, subscribeToMessage, unsubscribeFromMessage } =
+    useChatStore();
+  const socket = useAuthStore((s) => s.socket);
   const [search, setSearch] = useState("");
+  const isMobile = useIsMobile();
+
+  useEffect(() => {
+    if (!socket) return;
+    subscribeToMessage();
+    return () => unsubscribeFromMessage();
+  }, [socket]);
+
   return (
     <div
+      className="app-shell"
       style={{
         display: "flex",
-        height: "100vh",
         background: S.mainBg,
         overflow: "hidden",
         fontFamily: "'DM Sans',sans-serif",
       }}
     >
       <CallManager />
-      <Sidebar search={search} setSearch={setSearch} />
+      <Sidebar
+        search={search}
+        setSearch={setSearch}
+        hidden={isMobile && !!selectedUser}
+      />
       <main
         style={{
           flex: 1,
-          display: "flex",
+          display: isMobile && !selectedUser ? "none" : "flex",
           flexDirection: "column",
           minWidth: 0,
           background: S.mainBg,
