@@ -17,7 +17,7 @@ function App() {
   if (isCheckingAuth) return <PageLoader />;
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)" }}>
+    <div className="app-root">
       <Routes>
         <Route
           path="/"
