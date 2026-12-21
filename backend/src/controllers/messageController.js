@@ -228,27 +228,55 @@ export const getChatPartners = async (req, res) => {
   try {
     const myId = req.user._id;
 
-    const [sentTo, receivedFrom] = await Promise.all([
-      Message.distinct("receiverId", { senderId: myId }),
-      Message.distinct("senderId", { receiverId: myId }),
+    const convos = await Message.aggregate([
+      { $match: { $or: [{ senderId: myId }, { receiverId: myId }] } },
+      { $sort: { createdAt: -1 } },
+      {
+        $group: {
+          _id: {
+            $cond: [{ $eq: ["$senderId", myId] }, "$receiverId", "$senderId"],
+          },
+          lastMessage: { $first: "$$ROOT" },
+          unreadCount: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$receiverId", myId] },
+                    { $in: [{ $type: "$seenAt" }, ["null", "missing"]] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      { $sort: { "lastMessage.createdAt": -1 } },
     ]);
 
-    const partnerIds = [...new Set([...sentTo, ...receivedFrom].map(String))];
-
-    const partners = await User.find({ _id: { $in: partnerIds } }).select(
-      "-password",
-    );
-
+    const partners = await User.find({ _id: { $in: convos.map((c) => c._id) } })
+      .select("-password")
+      .lean();
+    const byId = Object.fromEntries(partners.map((p) => [p._id.toString(), p]));
     const blockedSet = new Set(
       (req.user.blockedUsers || []).map((id) => id.toString()),
     );
 
-    const withBlockStatus = partners.map((u) => ({
-      ...u.toObject(),
-      isBlocked: blockedSet.has(u._id.toString()),
-    }));
+    const result = convos
+      .filter((c) => byId[c._id.toString()])
+      .map((c) => ({
+        ...byId[c._id.toString()],
+        isBlocked: blockedSet.has(c._id.toString()),
+        lastMessage: c.lastMessage.image
+          ? "📷 Photo"
+          : c.lastMessage.text || "",
+        lastMessageAt: c.lastMessage.createdAt,
+        unreadCount: c.unreadCount,
+      }));
 
-    res.status(200).json(withBlockStatus);
+    res.status(200).json(result);
   } catch (err) {
     console.error("getChatPartners:", err);
     res.status(500).json({ message: "Internal server error" });
